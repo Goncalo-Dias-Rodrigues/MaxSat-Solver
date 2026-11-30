@@ -1,137 +1,109 @@
-import os
 import re
 import sys
 
-import pandas as pd
 import matplotlib.pyplot as plt
+import pandas as pd
 
-# Uso:
-#   python tabelas_medias.py                -> usa o CSV por defeito
-#   python tabelas_medias.py ficheiro.csv   -> usa outro CSV
-#
-# Gera, para cada algoritmo, uma tabela com:
-#   Instância | Qualidade média | Avaliações médias | Tempo CPU médio (s)
-# Cada "instância" corresponde a um número de cláusulas.
-# Guarda cada tabela em CSV e em imagem PNG, e imprime-as no terminal.
+from src.benchmark_reporting import (
+    DEFAULT_RESULTS,
+    METRICS,
+    MIN_RECOMMENDED_RUNS,
+    PROJECT_ROOT,
+    carregar_dados,
+    instance_label,
+    statistical_comparisons,
+    summarize_runs,
+)
 
-CSV_POR_DEFEITO = "C:/Users/Gdrtu/Documents/Projects/MaxSat-Solver/results.csv"
 
-COLUNAS = [
-    "algorithm",
-    "num_clauses",
-    "execution_time_seconds",
-    "number_evaluations",
-    "best_result",
-]
-COLUNAS_NUMERICAS = [
-    "num_clauses",
-    "execution_time_seconds",
-    "number_evaluations",
-    "best_result",
-]
-
-PASTA_TABELAS = "tabelas"
-
-CABECALHO = [
+OUTPUT_DIR = PROJECT_ROOT / "reports" / "tabelas"
+TABLE_COLUMNS = [
     "Instância",
-    "Qualidade média",
-    "Avaliações médias",
-    "Tempo CPU médio (s)",
+    "Métrica",
+    "n",
+    "Média",
+    "Desvio padrão",
+    "Mínimo",
+    "Q1",
+    "Mediana",
+    "Q3",
+    "Máximo",
 ]
 
 
-# ----------------------------------------------------------------------
-# Leitura e limpeza dos dados
-# ----------------------------------------------------------------------
-def carregar_dados(caminho_csv):
-    # Tudo lido como texto para não perder valores com vírgula decimal
-    df = pd.read_csv(caminho_csv, sep=None, engine="python", dtype=str)
-    df.columns = [c.strip() for c in df.columns]
-
-    em_falta = [c for c in COLUNAS if c not in df.columns]
-    if em_falta:
-        raise ValueError(f"Faltam as seguintes colunas no CSV: {em_falta}")
-
-    df = df[COLUNAS].copy()
-    df["algorithm"] = df["algorithm"].str.strip()
-    for coluna in COLUNAS_NUMERICAS:
-        df[coluna] = pd.to_numeric(
-            df[coluna].str.strip().str.replace(",", ".", regex=False),
-            errors="coerce",
-        )
-
-    total = len(df)
-    df = df.dropna(subset=COLUNAS)
-    descartadas = total - len(df)
-    if descartadas:
-        print(f"Aviso: {descartadas} de {total} linhas descartadas "
-              f"por terem valores em falta ou inválidos.")
-
-    return df
-
-
-# ----------------------------------------------------------------------
-# Construção da tabela
-# ----------------------------------------------------------------------
-def construir_tabela(dados):
-    """Agrupa por nº de cláusulas e calcula as médias."""
-    tabela = (
-        dados.groupby("num_clauses")
-        .agg(
-            qualidade=("best_result", "mean"),
-            avaliacoes=("number_evaluations", "mean"),
-            tempo=("execution_time_seconds", "mean"),
-        )
-        .reset_index()
-        .sort_values("num_clauses")
-    )
-    tabela.columns = CABECALHO
-    tabela["Instância"] = tabela["Instância"].astype(int)
-    return tabela
+def construir_tabela(resumo_algoritmo):
+    """Converte as estatísticas por instância para uma tabela legível."""
+    rows = []
+    for _, summary in resumo_algoritmo.iterrows():
+        for metric, label in METRICS.items():
+            rows.append(
+                {
+                    "Instância": instance_label(summary["cnf_file"]),
+                    "Métrica": label,
+                    "n": int(summary["runs"]),
+                    "Média": summary[f"{metric}_mean"],
+                    "Desvio padrão": summary[f"{metric}_sd"],
+                    "Mínimo": summary[f"{metric}_min"],
+                    "Q1": summary[f"{metric}_q1"],
+                    "Mediana": summary[f"{metric}_median"],
+                    "Q3": summary[f"{metric}_q3"],
+                    "Máximo": summary[f"{metric}_max"],
+                }
+            )
+    return pd.DataFrame(rows, columns=TABLE_COLUMNS)
 
 
 def formatar(tabela):
-    """Devolve uma cópia com os valores formatados como texto."""
-    t = tabela.copy()
-    t["Instância"] = t["Instância"].map(lambda v: f"{v}")
-    t["Qualidade média"] = t["Qualidade média"].map(lambda v: f"{v:.2f}")
-    t["Avaliações médias"] = t["Avaliações médias"].map(lambda v: f"{v:.1f}")
-    t["Tempo CPU médio (s)"] = t["Tempo CPU médio (s)"].map(lambda v: f"{v:.4f}")
-    return t
+    """Format values for printing and table images; CSV exports stay numeric."""
+    formatted = tabela.copy()
+    precision = {
+        "Solution quality (%)": 2,
+        "Number of iterations": 1,
+    }
+    for column in TABLE_COLUMNS[3:]:
+        formatted[column] = [
+            "—" if pd.isna(value) else f"{value:.{precision[metric]}f}"
+            for metric, value in zip(formatted["Métrica"], formatted[column])
+        ]
+    formatted["n"] = formatted["n"].astype(int).astype(str)
+    return formatted
 
 
-# ----------------------------------------------------------------------
-# Saída
-# ----------------------------------------------------------------------
 def guardar_imagem(tabela_formatada, titulo, caminho):
-    n_linhas = len(tabela_formatada)
-    fig, ax = plt.subplots(figsize=(8, 0.6 + 0.45 * (n_linhas + 1)))
+    line_count = len(tabela_formatada)
+    fig, ax = plt.subplots(figsize=(16, max(2.5, 0.38 * (line_count + 2))))
     ax.axis("off")
-    ax.set_title(titulo, fontsize=13, pad=12)
-
-    tab = ax.table(
+    ax.set_title(titulo, fontsize=14, pad=14)
+    table = ax.table(
         cellText=tabela_formatada.values,
         colLabels=tabela_formatada.columns,
         cellLoc="center",
         loc="center",
     )
-    tab.auto_set_font_size(False)
-    tab.set_fontsize(12)
-    tab.auto_set_column_width(col=list(range(len(tabela_formatada.columns))))
-    tab.scale(1, 1.8)
+    table.auto_set_font_size(False)
+    table.set_fontsize(8)
+    table.auto_set_column_width(col=list(range(len(TABLE_COLUMNS))))
+    table.scale(1, 1.45)
 
-    for (linha, _), celula in tab.get_celld().items():
-        # Contornos pretos bem visíveis em todas as células
-        celula.set_edgecolor("black")
-        celula.set_linewidth(1.5)
-        if linha == 0:
-            celula.set_text_props(weight="bold", color="black")
-            celula.set_facecolor("#d9d9d9")
-        else:
-            celula.set_facecolor("white")
+    for (row, _), cell in table.get_celld().items():
+        cell.set_edgecolor("#777777")
+        cell.set_linewidth(0.6)
+        if row == 0:
+            cell.set_text_props(weight="bold")
+            cell.set_facecolor("#d9eaf7")
+        elif row % 2:
+            cell.set_facecolor("#f4f6f8")
 
-    fig.tight_layout()
-    fig.savefig(caminho, dpi=150, bbox_inches="tight")
+    fig.text(
+        0.5,
+        0.015,
+        f"n = execuções independentes; recomenda-se pelo menos "
+        f"{MIN_RECOMMENDED_RUNS} execuções por algoritmo e instância.",
+        ha="center",
+        fontsize=8,
+    )
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(caminho, dpi=180, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -139,36 +111,41 @@ def nome_seguro(texto):
     return re.sub(r"[^\w\-]+", "_", str(texto))
 
 
-# ----------------------------------------------------------------------
-# Main
-# ----------------------------------------------------------------------
 def main():
-    caminho_csv = sys.argv[1] if len(sys.argv) > 1 else CSV_POR_DEFEITO
+    caminho_csv = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_RESULTS
+    dados = carregar_dados(caminho_csv)
+    resumo = summarize_runs(dados)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    df = carregar_dados(caminho_csv)
-    os.makedirs(PASTA_TABELAS, exist_ok=True)
-
-    algoritmos = df["algorithm"].drop_duplicates().tolist()
-
-    for algoritmo in algoritmos:
-        dados = df[df["algorithm"] == algoritmo]
-        tabela = construir_tabela(dados)
-        formatada = formatar(tabela)
+    for algoritmo in resumo["algorithm"].drop_duplicates():
+        tabela = construir_tabela(resumo[resumo["algorithm"] == algoritmo])
+        tabela_formatada = formatar(tabela)
         base = nome_seguro(algoritmo)
-
         print(f"\n=== {algoritmo} ===")
-        print(formatada.to_string(index=False))
-
-        tabela.round(4).to_csv(
-            os.path.join(PASTA_TABELAS, f"tabela_{base}.csv"), index=False
-        )
+        print(tabela_formatada.to_string(index=False))
+        tabela.to_csv(OUTPUT_DIR / f"tabela_{base}.csv", index=False)
         guardar_imagem(
-            formatada,
-            f"{algoritmo}",
-            os.path.join(PASTA_TABELAS, f"tabela_{base}.png"),
+            tabela_formatada,
+            f"{algoritmo} — estatísticas por instância",
+            OUTPUT_DIR / f"tabela_{base}.png",
         )
 
-    print(f"\nConcluído: {len(algoritmos)} tabelas guardadas na pasta '{PASTA_TABELAS}'.")
+    tests = statistical_comparisons(dados)
+    if not tests.empty:
+        tests["Instância"] = tests["cnf_file"].map(instance_label)
+        tests.to_csv(OUTPUT_DIR / "testes_estatisticos.csv", index=False)
+        print(
+            f"\nTestes não paramétricos por instância guardados em "
+            f"'{OUTPUT_DIR / 'testes_estatisticos.csv'}'."
+        )
+
+    insufficient = int((~resumo["minimum_runs_met"]).sum())
+    print(
+        f"\nAviso: {insufficient} de {len(resumo)} grupos algoritmo/instância "
+        f"têm menos de {MIN_RECOMMENDED_RUNS} execuções independentes; "
+        "interprete os resultados e testes com cautela."
+    )
+    print(f"Tabelas guardadas em '{OUTPUT_DIR}'.")
 
 
 if __name__ == "__main__":
