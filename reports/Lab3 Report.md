@@ -1,102 +1,83 @@
 # Lab 3 - Metaheuristics (2026/2027)
 ## Introduction - The Problem
+The objective of these laboratories was to implement and compare different
+metaheuristics to solve instances of the MAXSAT problem.
 
-* **Contexto e objetivos:** apresentar o propósito do trabalho — avaliar e comparar o desempenho de duas novas metaheurísticas (incluindo pelo menos um método multi-estado) face aos algoritmos desenvolvidos no trabalho anterior nas mesmas instâncias de **MAXSAT**.
+The MAXSAT problem, or Maximum Satisfiability Problem, consists of maximizing
+the number of clauses that satisfy a logical formula by finding
+a combination of binary values for variables.
 
+The instances used for testing were provided in the DIMACS format, 
+which is a standard format for representing Boolean satisfiability problems. 
+The DIMACS format allows for a consistent representation of problem instances, 
+making it easier to compare the performance of different algorithms.
 
+## Lab 1 - Recap
 
+In the first laboratory, we implemented and tested the brute-force algorithm.
+Given the calculated times that this algorithm would take to solve even small instances as small as
+100 variables(it would take around **1,40 * 10^19 decades**), we concluded that we needed to implement *metaheuristics* to solve larger instances.
 
+**Metaheuristics** are designed to find near-optimal solutions for difficult optimization problems
+like MAXSAT. *Metaheuristics* are made for solving almost all types of problems, meanwhile
+*heuristics* are problem-specific optimizations.
 
+## Lab 2 - Recap
 
+In the second laboratory, we implemented and tested the following metaheuristics and their viewed results:
+- **Next-Ascent Hillclimbing (NAHC)**: It was the fastest algorithm, but it had
+in general the worst results;
 
+- **Variable Neighbourhood Ascent (VNA)**: It was the best algorithm in terms of cost/quality
+of the solution.
 
+- **Multistart Next-Ascent Hillclimbing (MNAHC)**: This algorithm can get to the solutions faster
+on smaller isntances, but given the random starts, it can get stuck in local optima on larger instances.
 
+- **Multistart Variable Neighbourhood Ascent (MVNA)**: This algorthim as the same pros and cons
+as the MNAHC, but it got the best average results of instances with 1000 variables.
 
-* **Definição do problema MAXSAT:** descrever variáveis booleanas, literais, cláusulas e a função objetivo (maximizar o número ou peso de cláusulas satisfeitas / minimizar cláusulas não satisfeitas), bem como as características da paisagem de aptidão (*fitness landscape*).
+## Lab 3 - Choosing New Metaheuristics
 
+In this laboratory, we chose the following metaheuristics to implement and test:
 
+- **Simulated Annealing (SA)**: This algorithm is a multi-state metaheuristic
+that allows for a more diverse search of the solution space, allowing it to escape local optima.
 
-
-
-
-
-
-
-
-
-
-* **Instâncias DIMACS:** identificar as instâncias utilizadas no trabalho anterior e resumir as suas propriedades (número de variáveis, número de cláusulas e tipologia).
-
-
-
-
-
-
-
-
-
-
-
-
-
-# Estrutura do Relatório — *Problem Assignment 3* (Metaheuristics, 2026/2027)
-
-Este documento apresenta uma proposta de estrutura em Markdown para o **`Report.pdf`** (limite máximo de **10 páginas**), alinhada com os requisitos do enunciado.
-
----
-
-## Distribuição sugerida de páginas (máx. 10 páginas)
-
-| Secção | Conteúdo principal | Páginas sugeridas |
-| :--- | :--- | :--- |
-| **1. Introdução e problema MAXSAT** | Enquadramento, definição formal de MAXSAT, resumo das instâncias DIMACS e objetivos do estudo. | ~1,0 pág. |
-| **2. Algoritmos e parametrização** | Revisão da *baseline* (NAHC, VNA e versões *multistart*), descrição de **2 novas metaheurísticas** (pelo menos **1 multi-estado**) e afinação de parâmetros. | ~2,0 – 2,5 págs. |
-| **3. Metodologia experimental** | Orçamento de **~10 milhões de avaliações** por execução, **30 execuções independentes** com sementes distintas, métricas e análise estatística. | ~1,0 pág. |
-| **4. Resultados e análise comparativa** | Efeito dos parâmetros, comparação por instância DIMACS, convergência e discussão crítica dos resultados. | ~4,0 – 4,5 págs. |
-| **5. Conclusões** | Síntese das conclusões, limitações e trabalho futuro. | ~0,5 – 1,0 pág. |
-
----
-
-## 1. Introdução e problema MAXSAT
+- **Genetic Uniform Crossover Algorithm (GA)**: This algorithm is a multi-state metaheuristic 
+that uses a population of solutions and applies genetic operators such as 
+selection, crossover, and mutation to evolve the population over generations, 
+allowing it to explore a wide range of solutions and potentially find better ones.
 
 
----
+Para instancias de 20 variaveis:
+o simulated annealing foi mais consistente. 
+o genetic algorithm tambem obteve bons resultados
+mas ao custo da grande variancia de iterações feitas. Isto
+torna o no 2º pior algoritmo em termos de 
+solução(atras do next ascent hillclimbing) e 
+variancia de instancias realizadas.
 
-## 2. Algoritmos e parametrização
+Para instancias de 100 variaveis:
+O simulated annealing e o genetic algoritm tiveram par a par
+em termos de solução, mas o genetic continuou a ter mais variancia de iterações feitas.
+Comparando aos algoritmos antigos o unico que se 
+manteve competitivo e melhor nalgums casos foi o 
+Multistart Variable Neighbourhood Ascent (MVNA).
 
-* **Algoritmos de referência (*baseline*):** resumir sucintamente o *Next-Ascent Hillclimbing* (NAHC), o *Variable Neighbourhood Ascent* (VNA) e respetivas variantes *multistart*, indicando a configuração adotada.
-* **Novas metaheurísticas (2 algoritmos):**
-  * Indicar explicitamente qual (ou quais) constituem a abordagem **multi-estado** (ex.: *Simulated Annealing*, *Tabu Search*, *Iterated Local Search*, *Genetic Algorithm* / *Memetic Algorithm*, etc., de acordo com a matéria lecionada).
-  * Detalhar representação da solução, função objetivo, operadores de vizinhança/variação, critérios de aceitação ou seleção e mecanismos de diversificação/intensificação.
-* **Afinação de parâmetros (*parameter tuning*):** explicar os hiperparâmetros relevantes de cada algoritmo, como foram testadas diferentes configurações e o impacto da parametrização no desempenho.
 
----
+para instancias de 250 variaveis:
+O simulated annealing turnou-se no melhor algoritmo em termos de solução e
+segundo melhor em termos de iterações feitas(o que tem menos iteraçoes
+continua a ser o next ascent hillclimbing).
+O genetic algorimo tambem ultrapassou o
+multistart variable neighbourhood ascent em termos de solução. Mas ainda
+ficou atras do simulated annealing. 
+Também é de notar que o simulated annealing e o genetic algorithm
+tiveram em media a mesma variancia de qualidade de solução
+ou seja parece que o simulated annealing é menos variante em pequenas
+isntancias e o genetic algorithm é menos variante em grandes instancias.
 
-## 3. Metodologia experimental
-
-* **Orçamento de avaliações:** garantir que cada execução independente utiliza aproximadamente **10 milhões de avaliações** da função objetivo (explicar claramente como são contabilizadas).
-* **Execuções independentes:** realizar **30 execuções independentes** por algoritmo e configuração de parâmetros, com sementes aleatórias distintas.
-* **Métricas e testes estatísticos:** definir as métricas de avaliação (ex.: melhor resultado, média, desvio padrão, mediana/IQR, *gap* face à melhor solução obtida) e, se aplicável, testes estatísticos não paramétricos (ex.: *Wilcoxon* ou *Friedman*).
-
----
-
-## 4. Resultados e análise comparativa
-
-* **Sensibilidade aos parâmetros:** apresentar tabelas ou gráficos mostrando como diferentes valores de parâmetros afetam a qualidade das soluções e a convergência.
-* **Comparação entre algoritmos:** comparar os métodos *baseline* e as duas novas metaheurísticas em cada instância DIMACS, evidenciando pontos fortes e fracos.
-* **Discussão crítica:** analisar *trade-offs* entre exploração e intensificação, capacidade de escapar a ótimos locais e eficiência por avaliação da função objetivo.
-
----
-
-## 5. Conclusões
-
-* **Principais conclusões:** resumir qual o algoritmo e configuração com melhor desempenho global e em que cenários cada método se destaca.
-* **Limitações e trabalho futuro:** apontar restrições observadas (ex.: sensibilidade a parâmetros, variabilidade entre instâncias) e possíveis extensões.
-
----
-
-## Checklist final de submissão
-
-* [ ] Ficheiro nomeado exatamente **`Report.pdf`** com **no máximo 10 páginas**.
-* [ ] Arquivo **ZIP** contendo o **código-fonte** e o **`Report.pdf`** submetido em `https://tutoria.ualg.pt/2026/` até **05/12/2026 às 23:59** (não são aceites submissões por e-mail).
-* [ ] Preparação para a discussão individual obrigatória nas datas previstas (**10/12**, **15/12** e **17/12**).
+É de notar também que a partir das instancias de 100 variaveis até as de 250
+o simulated annealing e o genetic algorithm, estiveram respectivamente em 2 e 3
+lugar quanto ao numero de iterações feitas, ficando o next ascent hillclimbing em 1º lugar.

@@ -1,5 +1,7 @@
-from pathlib import Path
+import csv
 import re
+import sys
+from pathlib import Path
 
 import pandas as pd
 from scipy import stats
@@ -26,7 +28,15 @@ METRICS = {
 
 
 def carregar_dados(caminho_csv=DEFAULT_RESULTS):
-    df = pd.read_csv(caminho_csv, sep=None, engine="python", dtype=str)
+    original_field_limit = csv.field_size_limit()
+    try:
+        try:
+            csv.field_size_limit(sys.maxsize)
+        except OverflowError:
+            csv.field_size_limit(2**31 - 1)
+        df = pd.read_csv(caminho_csv, sep=None, engine="python", dtype=str)
+    finally:
+        csv.field_size_limit(original_field_limit)
     df.columns = [column.strip() for column in df.columns]
 
     missing = [column for column in REQUIRED_COLUMNS if column not in df.columns]
