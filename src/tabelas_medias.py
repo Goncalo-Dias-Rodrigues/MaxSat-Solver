@@ -1,5 +1,5 @@
+import argparse
 import re
-import sys
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -17,6 +17,25 @@ from src.benchmark_reporting import (
 
 
 OUTPUT_DIR = PROJECT_ROOT / "reports" / "tabelas"
+TEMPLATE_ALGORITHMS = [
+    ("NAHC", "Next Ascent Hill Climbing"),
+    ("VNA", "Variable Neighbourhood Ascent"),
+    ("MNAHC", "Multi-Start Next Ascent Hill Climbing"),
+    ("MVNA", "Multi-Start Variable Neighbourhood Ascent"),
+    ("SA", "Simulated Annealing"),
+    ("GA", "Genetic Algorithm"),
+]
+TEMPLATE_FIRST_INSTANCES = [
+    ("20-01", "uf20-01.cnf"),
+    ("100-01", "uf100-01.cnf"),
+    ("250-01", "uf250-01.cnf"),
+]
+TEMPLATE_COLUMNS = [
+    "Instance",
+    "Algorithm",
+    "Mean clauses satisfied ± std",
+    "Mean evaluations ± std",
+]
 TABLE_COLUMNS = [
     "Instância",
     "Métrica",
@@ -82,7 +101,7 @@ def guardar_imagem(tabela_formatada, titulo, caminho):
     )
     table.auto_set_font_size(False)
     table.set_fontsize(8)
-    table.auto_set_column_width(col=list(range(len(TABLE_COLUMNS))))
+    table.auto_set_column_width(col=list(range(len(tabela_formatada.columns))))
     table.scale(1, 1.45)
 
     for (row, _), cell in table.get_celld().items():
@@ -97,7 +116,7 @@ def guardar_imagem(tabela_formatada, titulo, caminho):
     fig.text(
         0.5,
         0.015,
-        f"n = execuções independentes; recomenda-se pelo menos "
+        f"Desvio padrão amostral; recomenda-se pelo menos "
         f"{MIN_RECOMMENDED_RUNS} execuções por algoritmo e instância.",
         ha="center",
         fontsize=8,
@@ -111,9 +130,97 @@ def nome_seguro(texto):
     return re.sub(r"[^\w\-]+", "_", str(texto))
 
 
-def main():
-    caminho_csv = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_RESULTS
-    dados = carregar_dados(caminho_csv)
+def construir_tabela_template(dados, cnf_file):
+    """Build the requested mean ± standard deviation table for one instance."""
+    instance_runs = dados[dados["cnf_file"] == cnf_file]
+    rows = []
+    for abbreviation, algorithm in TEMPLATE_ALGORITHMS:
+        runs = instance_runs[instance_runs["algorithm"] == algorithm]
+        if runs.empty:
+            clauses = evaluations = "—"
+        else:
+            clauses_mean = runs["best_result"].mean()
+            clauses_sd = runs["best_result"].std(ddof=1)
+            evaluations_mean = runs["number_evaluations"].mean()
+            evaluations_sd = runs["number_evaluations"].std(ddof=1)
+            clauses = (
+                f"{clauses_mean:.2f} ± {clauses_sd:.2f}"
+                if pd.notna(clauses_sd)
+                else f"{clauses_mean:.2f} ± —"
+            )
+            evaluations = (
+                f"{evaluations_mean:.2f} ± {evaluations_sd:.2f}"
+                if pd.notna(evaluations_sd)
+                else f"{evaluations_mean:.2f} ± —"
+            )
+        rows.append(
+            {
+                "Instance": instance_label(cnf_file),
+                "Algorithm": abbreviation,
+                "Mean clauses satisfied ± std": clauses,
+                "Mean evaluations ± std": evaluations,
+            }
+        )
+    return pd.DataFrame(rows, columns=TEMPLATE_COLUMNS)
+
+
+def guardar_tabelas_template(dados, output_dir=OUTPUT_DIR):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    instance_files = {
+        instance_label(cnf_file): cnf_file
+        for cnf_file in dados["cnf_file"].drop_duplicates()
+    }
+    missing = [
+        filename
+        for _, filename in TEMPLATE_FIRST_INSTANCES
+        if filename not in instance_files
+    ]
+    if missing:
+        raise ValueError(f"Missing required template instances: {missing}")
+
+    tabela = pd.concat(
+        [
+            construir_tabela_template(dados, instance_files[filename]).assign(
+                Instance=label
+            )
+            for label, filename in TEMPLATE_FIRST_INSTANCES
+        ],
+        ignore_index=True,
+    )
+    titulo = "Mean ± standard deviation — first instances by size"
+    print(f"\n=== {titulo} ===")
+    print(tabela.to_string(index=False))
+    tabela.to_csv(output_dir / "tabela_template_instancias_01.csv", index=False)
+    guardar_imagem(
+        tabela,
+        titulo,
+        output_dir / "tabela_template_instancias_01.png",
+    )
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Generate benchmark summary tables from a results CSV."
+    )
+    parser.add_argument(
+        "csv_path",
+        nargs="?",
+        default=DEFAULT_RESULTS,
+        help="benchmark results CSV (default: reports/results.csv)",
+    )
+    parser.add_argument(
+        "--template",
+        action="store_true",
+        help="generate one combined table for uf20-01, uf100-01, and uf250-01",
+    )
+    args = parser.parse_args(argv)
+
+    dados = carregar_dados(args.csv_path)
+    if args.template:
+        guardar_tabelas_template(dados)
+        print(f"\nCombined template saved to '{OUTPUT_DIR}'.")
+        return
+
     resumo = summarize_runs(dados)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 

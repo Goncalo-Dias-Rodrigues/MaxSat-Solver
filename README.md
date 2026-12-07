@@ -204,8 +204,17 @@ Run the reporting scripts from the repository root with:
 ```bash
 pip install -r requirements.txt
 python -m src.tabelas_medias
+python -m src.tabelas_medias --template
 python -m src.graph
 ```
+
+The `--template` option also accepts a results CSV path, for example
+`python -m src.tabelas_medias reports/results.csv --template`. It writes a
+single combined image and CSV to `reports/tabelas` for `uf20-01.cnf`,
+`uf100-01.cnf`, and `uf250-01.cnf`, with the six heuristic algorithms in the
+requested order and mean satisfied clauses/evaluations ± sample standard
+deviation. The default command continues to generate the detailed per-algorithm
+tables.
 
 The tables report independent-run counts and the mean, sample standard deviation,
 minimum, quartiles, median, and maximum for solution quality and the number of
