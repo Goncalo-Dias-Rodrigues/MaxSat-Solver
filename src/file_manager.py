@@ -1,4 +1,7 @@
 
+from pathlib import Path
+
+
 class FileManager:
     def __init__(self):
         pass
@@ -10,7 +13,14 @@ class FileManager:
         information = []
         clauses = [[]]
 
-        with open(file_name, mode="r+") as file:
+        file_path = Path(file_name)
+        if not file_path.is_absolute():
+            repository_root = Path(__file__).resolve().parent.parent
+            candidate = repository_root / file_path
+            if candidate.is_file():
+                file_path = candidate
+
+        with file_path.open(mode="r+") as file:
             for line in file:
                 if line.startswith("c"):
                     pass

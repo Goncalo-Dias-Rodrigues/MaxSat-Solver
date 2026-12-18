@@ -4,9 +4,11 @@ from src.result_manager import ResultManager
 import time
 
 from src.strategies.brute_force_strategy import BruteForceStrategy
-from src.strategies.multistart_next_ascent_hillclimbing import MultiStartNextAscentHillClimbingStrategy
+from src.strategies.genetic_uniform_crossover_strategy import GeneticAlgorithmStrategy
+from src.strategies.multistart_next_ascent_hillclimbing_strategy import MultiStartNextAscentHillClimbingStrategy
 from src.strategies.multistart_variable_neighbourhood_ascent_strategy import MultistartVariableNeighbourhoodAscent
-from src.strategies.next_ascent_hillclimbing import NextAscentHillClimbingStrategy
+from src.strategies.next_ascent_hillclimbing_strategy import NextAscentHillClimbingStrategy
+from src.strategies.simulated_annealing_strategy import SimulatedAnnealingStrategy
 from src.strategies.variable_neighbourhood_ascent_strategy import VariableNeighbourhoodAscent
 
 if __name__ == '__main__':
@@ -15,16 +17,16 @@ if __name__ == '__main__':
 
 
     files = {
-        1: "src/files/hoos.cnf",
-        2: "src/files/20variables/uf20-01.cnf",
-        3: "src/files/20variables/uf20-02.cnf",
-        4: "src/files/20variables/uf20-03.cnf",
-        5: "src/files/100variables/uf100-01.cnf",
-        6: "src/files/100variables/uf100-02.cnf",
-        7: "src/files/100variables/uf100-03.cnf",
-        8: "src/files/250variables/uf250-01.cnf",
-        9: "src/files/250variables/uf250-02.cnf",
-        10: "src/files/250variables/uf250-03.cnf",
+        1: "samples/hoos.cnf",
+        2: "samples/20variables/uf20-01.cnf",
+        3: "samples/20variables/uf20-02.cnf",
+        4: "samples/20variables/uf20-03.cnf",
+        5: "samples/100variables/uf100-01.cnf",
+        6: "samples/100variables/uf100-02.cnf",
+        7: "samples/100variables/uf100-03.cnf",
+        8: "samples/250variables/uf250-01.cnf",
+        9: "samples/250variables/uf250-02.cnf",
+        10: "samples/250variables/uf250-03.cnf",
     }
     all_files_option = len(files) + 1
     benchmark_option = all_files_option + 1
@@ -36,6 +38,8 @@ if __name__ == '__main__':
         3: ("Multi-Start Next Ascent Hill Climbing", MultiStartNextAscentHillClimbingStrategy),
         4: ("Variable Neighbourhood Ascent", VariableNeighbourhoodAscent),
         5: ("Multi-Start Variable Neighbourhood Ascent", MultistartVariableNeighbourhoodAscent),
+        6: ("Simulated Annealing", SimulatedAnnealingStrategy),
+        7: ("Genetic Algorithm", GeneticAlgorithmStrategy),
     }
 
     print("\n========== MAX-SAT SOLVER ==========")
@@ -75,7 +79,7 @@ if __name__ == '__main__':
                 if algorithm_option in algorithms:
                     break
 
-                print("Invalid option. Please select 1, 2, 3, 4 or 5.")
+                print(f"Invalid option. Please select a number from 1 to {len(algorithms)}.")
 
             except ValueError:
                 print("Invalid input. Please enter a number.")
@@ -100,9 +104,12 @@ if __name__ == '__main__':
     print("\n========== EXECUTION CONFIGURATION ==========")
     if benchmark_mode:
         print(f"CNF files: all {len(files) - 1} files (excluding hoos.cnf)")
-        print("Algorithms: all, from Next Ascent Hill Climbing onwards")
+        print("Algorithms: all, excluding Brute Force")
         if resume_mode:
-            print("Mode: resume, skipping iterations already saved in results.csv")
+            print(
+                "Mode: resume, skipping iterations already saved in "
+                f"{result_manager.filename}"
+            )
     elif file_option == all_files_option:
         print(f"CNF files: all {len(files)} files")
     else:

@@ -1,12 +1,17 @@
 import csv
 import os
 from datetime import datetime
+from pathlib import Path
+
+
+DEFAULT_RESULTS = Path(__file__).resolve().parent.parent / "reports" / "results.csv"
 
 
 class ResultManager:
 
-    def __init__(self, filename="results.csv"):
+    def __init__(self, filename=DEFAULT_RESULTS):
         self.filename = filename
+        Path(self.filename).parent.mkdir(parents=True, exist_ok=True)
 
         self.fields = [
             "timestamp",
